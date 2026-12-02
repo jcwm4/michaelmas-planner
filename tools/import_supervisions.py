@@ -156,6 +156,11 @@ def main():
                 + f"Supervision group {args.group}: {members}", "source": SOURCE, "code": code,
             })
     sup_events.sort(key=lambda e: (e["date"], e["start"]))
+    # supervisions you've told the planner were cancelled stay off it, even while the sheet still lists them;
+    # the full list is still used below to match papers to supervision slots
+    cancelled = set(data.get("cancelledSups") or [])
+    sheet_sups, sup_events = sup_events, [e for e in sup_events if e["id"] not in cancelled]
+    skipped = [e for e in sheet_sups if e["id"] in cancelled]
     old_sups = {e["id"]: e for e in data["events"] if e.get("source") == SOURCE}
     old_extras = {e["id"]: e for e in data["events"] if e.get("source") == EXTRA_SOURCE}
     old_by_code = {}
@@ -203,7 +208,7 @@ def main():
     today = date.today().isoformat()
     added, moved = [], []
     for code, papers in by_code.items():
-        sups = [e for e in sup_events if e["code"] == code]
+        sups = [e for e in sheet_sups if e["code"] == code]
         for i, p in enumerate(papers):
             pid = f"paper-{code}-{p['number'].replace(' ', '')}-{p['title'][:12].replace(' ', '')}"
             sup = sups[i] if i < len(sups) else None
@@ -227,6 +232,9 @@ def main():
             added.append(paper)
 
     report_changes(old_sups, sup_events, old_extras, extras, moved, added)
+    if skipped:
+        print(f"(left off: {len(skipped)} supervision{'s' if len(skipped) != 1 else ''} you cancelled: "
+              + ", ".join(f"{e['date']} {e['title']}" for e in skipped) + ")")
     if args.dry_run:
         print("\n(dry run: nothing saved)")
         return
