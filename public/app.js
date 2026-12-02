@@ -265,6 +265,7 @@ function migrate() {
   for (const k of ['courses', 'events', 'papers', 'tasks']) if (!Array.isArray(state[k])) state[k] = d[k];
   for (const k of ['labs', 'supNotes', 'lectures', 'pastPapers']) if (!state[k] || typeof state[k] !== 'object' || Array.isArray(state[k])) state[k] = {};
   if (!Array.isArray(state.lecNotes)) state.lecNotes = [];
+  if (!Array.isArray(state.triposQs)) state.triposQs = [];   // Tripos questions suggested at the end of examples papers
   if (!state.supDone || typeof state.supDone !== 'object') state.supDone = {};   // supervision session key -> date marked done   // things to review from specific lectures
   for (const p of state.papers) ensureQuestions(p);
   // lecture catch-up starts from the current week (change it in Settings)
@@ -2448,7 +2449,50 @@ function viewPastPapers() {
       <select data-action="pp-filter">${[['all', 'All years'], ['todo', 'Not done yet'], ['started', 'Attempted or done'], ['revisit', '⚑ To revisit']].map(([k, l]) => `<option value="${k}"${k === f ? ' selected' : ''}>${l}</option>`).join('')}</select>
       <span class="spacer"></span><span class="small muted">Part IA Tripos papers from <a href="${CC}" target="_blank" rel="noopener noreferrer">CamCribs</a> · tap a year to open it</span></div>
     <p class="small muted" style="margin-top:0"><span class="pp-key done">Done</span> <span class="pp-key attempted">Attempted</span> <span class="pp-key">Not started</span> · ⚑ = revisit</p>
-    <div class="grid-cards">${CC_MODULES.map(card).join('')}</div>`;
+    <div class="grid-cards">${CC_MODULES.map(card).join('')}</div>
+    ${triposPanel()}`;
+}
+
+/* ---------------- Tripos questions suggested at the end of each examples paper ---------------- */
+function triposPanel() {
+  const all = state.triposQs || [];
+  if (!all.length) return '';
+  const hide = !!ui.tqHide, nDone = all.filter(x => x.done).length;
+  const byPaper = new Map();
+  for (const x of all) { if (!byPaper.has(x.paperId)) byPaper.set(x.paperId, []); byPaper.get(x.paperId).push(x); }
+  const order = new Map(state.courses.map((c, i) => [c.id, i]));
+  const papers = [...byPaper.keys()].map(id => state.papers.find(p => p.id === id)).filter(Boolean)
+    .sort((a, b) => (order.get(a.courseId) ?? 99) - (order.get(b.courseId) ?? 99) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
+  const chip = x => {
+    const canOpen = x.part === 'IA' && x.module && CC_YEARS.includes(x.year);
+    const why = x.part === 'IB' ? 'Part IB paper (not in the planner\'s past-paper list)' : !CC_YEARS.includes(x.year) ? `No ${x.year} paper on CamCribs` : '';
+    const label = `${x.part === 'IB' ? 'IB ' : ''}${x.year} ${x.showPaper ? x.module.replace('1P', 'Paper ') + ' ' : ''}${esc(x.q)}`;
+    return `<span class="tq ${x.done ? 'done' : ''}">
+      <button type="button" class="tq-tick" data-action="tq-toggle" data-id="${esc(x.id)}" aria-pressed="${!!x.done}" title="${x.done ? `Tried ${fmtDate(parseISO(x.done))}. Tap to undo` : 'Tap when you\'ve tried it'}">${x.done ? '✓' : '☐'} ${label}</button>${canOpen
+        ? `<button type="button" class="tq-open" data-action="pp-open" data-id="${ccId(x.module, x.year)}" title="Open the ${x.module} ${x.year} Tripos paper" aria-label="Open ${x.module} ${x.year}">↗</button>`
+        : `<span class="tq-open off" title="${esc(why)}">${x.part === 'IB' ? 'IB' : '–'}</span>`}</span>`;
+  };
+  const block = p => {
+    const qs = byPaper.get(p.id), done = qs.filter(x => x.done).length, c = course(p.courseId);
+    const topics = [...new Set(qs.map(x => x.topic))];
+    const rows = topics.map(t => {
+      const list = qs.filter(x => x.topic === t && !(hide && x.done));
+      if (!list.length) return '';
+      // the Dimensional Analysis list names the paper for each question
+      const withPaper = list.some(x => x.module && x.module !== (CC_MODULES.find(m => m.courses.includes(p.courseId)) || {}).code);
+      return `<div class="tq-row">${t ? `<div class="tq-topic">${esc(t)}</div>` : ''}<div class="tq-chips">${list.map(x => chip({ ...x, showPaper: withPaper && !!x.module })).join('')}</div></div>`;
+    }).join('');
+    return `<div class="tq-paper" style="--c:${c.color}">
+      <div class="tq-head"><strong>${paperLabel(p)}</strong><span class="small muted">${esc(c.name)} · ${done}/${qs.length} tried</span></div>
+      ${p.triposNote ? `<div class="small muted tq-note">${esc(p.triposNote)}</div>` : ''}
+      ${rows || '<div class="small muted">All tried 🎉</div>'}</div>`;
+  };
+  return `<section class="panel tripos-panel">
+    <div class="section-head"><h2>Tripos questions to try</h2><span class="small muted">${nDone}/${all.length} tried · listed at the end of your examples papers</span><span class="spacer"></span>
+      <label class="small muted"><input type="checkbox" data-action="tq-hide" ${hide ? 'checked' : ''}> hide ones I've tried</label></div>
+    <p class="small muted" style="margin-top:0">Tap a question to tick it off; ↗ opens that year's paper. Part IB questions are marked IB.</p>
+    ${papers.map(block).join('')}
+  </section>`;
 }
 function closeCC() { const v = $('#ccView'); if (v) v.remove(); document.body.classList.remove('pdf-open'); render(); }
 function openCC(id) {
@@ -3093,6 +3137,10 @@ document.addEventListener('click', e => {
       },
       'flag-print': () => window.print(),
       'pp-open': () => openCC(actEl.dataset.id),
+      'tq-toggle': () => {
+        const x = (state.triposQs || []).find(q => q.id === actEl.dataset.id); if (!x) return;
+        x.done = x.done ? '' : iso(today()); save(); render();
+      },
       'new-term': () => openRollover(),
       'view-archive': () => viewArchive(+actEl.dataset.i),
       'leave-archive': () => leaveArchive(),
@@ -3179,6 +3227,7 @@ document.addEventListener('change', e => {
     task.done = t.checked; save(); render();
   } else if (act === 'toggle-past') { ui.showPast = t.checked; render(); }
   else if (act === 'toggle-plan') { ui.hidePlan = !t.checked; render(); }
+  else if (act === 'tq-hide') { ui.tqHide = t.checked; render(); }
   else if (act === 'paper-filter') { ui.paperFilter = t.value; render(); }
   else if (act === 'paper-course') { ui.paperCourse = t.value; render(); }
   else if (act === 'lab-filter') { ui.labFilter = t.value; render(); }

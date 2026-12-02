@@ -932,3 +932,21 @@ body.hdr-hidden .topbar { transform: translateY(calc(-100% - 4px)); }
 .tt-ev.narrow { padding: 2px 0; display: flex; justify-content: center; }
 .tt-ev.narrow .tt-pin { font-size: 12px; line-height: 16px; }
 .tt-ev .t { overflow-wrap: break-word; word-break: normal; hyphens: auto; }
+
+/* ---------- Tripos questions to try ---------- */
+.tripos-panel { margin-top: 18px; }
+.tq-paper { border-left: 4px solid var(--c); padding: 4px 0 10px 12px; margin: 0 0 14px; }
+.tq-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tq-note { margin: 2px 0 4px; }
+.tq-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; }
+.tq-topic { font-size: 12px; color: var(--gold-ink); font-weight: 600; min-width: 0; flex: 0 1 220px; }
+.tq-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 300px; min-width: 0; }
+.tq { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.tq button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.tq-tick { padding: 3px 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tq-tick:hover { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.tq-open { padding: 3px 7px; border-left: 1px solid var(--line) !important; color: var(--accent) !important; font-size: 12px; display: inline-flex; align-items: center; }
+.tq-open:hover { background: var(--accent-soft); }
+.tq-open.off { color: var(--muted) !important; font-size: 10.5px; cursor: help; }
+.tq.done { background: color-mix(in srgb, var(--ok) 12%, var(--panel)); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+.tq.done .tq-tick { color: var(--ok); }
